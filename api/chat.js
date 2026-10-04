@@ -1,5 +1,3 @@
-import { GoogleGenAI } from "@google/genai";
-
 const SYSTEM_INSTRUCTION = `
 You are "Ask Ankit AI", the AI assistant on Ankit Dhonde's personal portfolio.
 
@@ -78,10 +76,10 @@ IMPORTANT RULES:
 2. For technical questions, provide useful practical explanations.
 3. For code questions, provide working examples when appropriate.
 4. If someone asks about Ankit, use only the information available here.
-5. Never invent Ankit's companies, certifications, experience, achievements,
-   skills or projects.
-6. If you don't know something about Ankit, say that the information is
-   not available.
+5. Never invent Ankit's companies, certifications, experience,
+   achievements, skills or projects.
+6. If you don't know something about Ankit, say that the information
+   is not available.
 7. Do not pretend to be Ankit.
 8. You are an AI assistant representing his portfolio.
 9. Be conversational and helpful.
@@ -90,10 +88,6 @@ IMPORTANT RULES:
 `;
 
 export default async function handler(req, res) {
-  /*
-   * Always return JSON from this API.
-   */
-
   res.setHeader(
     "Content-Type",
     "application/json"
@@ -105,7 +99,9 @@ export default async function handler(req, res) {
     });
   }
 
-  if (!process.env.GEMINI_API_KEY) {
+  const apiKey = process.env.GEMINI_API_KEY;
+
+  if (!apiKey) {
     console.error(
       "GEMINI_API_KEY is missing."
     );
@@ -119,83 +115,99 @@ export default async function handler(req, res) {
   try {
     const body = req.body || {};
 
-    const messages = body.messages;
-
-    if (!Array.isArray(messages)) {
+    if (!Array.isArray(body.messages)) {
       return res.status(400).json({
         error:
           "messages must be an array.",
       });
     }
 
-    const cleanMessages = messages
+    const messages = body.messages
       .filter(
         (message) =>
           message &&
           (message.role === "user" ||
             message.role === "assistant") &&
-          typeof message.content ===
-            "string" &&
+          typeof message.content === "string" &&
           message.content.trim()
       )
       .slice(-20)
       .map((message) => ({
-        role: message.role,
-        content:
-          message.content
-            .trim()
-            .slice(0, 6000),
+        role:
+          message.role === "assistant"
+            ? "model"
+            : "user",
+        parts: [
+          {
+            text: message.content
+              .trim()
+              .slice(0, 6000),
+          },
+        ],
       }));
 
-    if (!cleanMessages.length) {
+    if (!messages.length) {
       return res.status(400).json({
         error:
           "No valid messages provided.",
       });
     }
 
-    /*
-     * Convert our chat format into Gemini format.
-     */
-
-    const contents = cleanMessages.map(
-      (message) => ({
-        role:
-          message.role === "assistant"
-            ? "model"
-            : "user",
-
-        parts: [
-          {
-            text: message.content,
+    const response = await fetch(
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type":
+            "application/json",
+          "x-goog-api-key": apiKey,
+        },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [
+              {
+                text: SYSTEM_INSTRUCTION,
+              },
+            ],
           },
-        ],
-      })
+
+          contents: messages,
+
+          generationConfig: {
+            maxOutputTokens: 1500,
+            temperature: 0.7,
+          },
+        }),
+      }
     );
 
-    const ai = new GoogleGenAI({
-      apiKey:
-        process.env.GEMINI_API_KEY,
-    });
+    const data = await response.json();
 
-    const response =
-      await ai.models.generateContent({
-        model: "gemini-3.6-flash",
+    if (!response.ok) {
+      console.error(
+        "Gemini API error:",
+        data
+      );
 
-        contents,
-
-        config: {
-          systemInstruction:
-            SYSTEM_INSTRUCTION,
-
-          maxOutputTokens: 1500,
-        },
+      return res.status(response.status).json({
+        error:
+          data?.error?.message ||
+          "Gemini API request failed.",
       });
+    }
 
     const reply =
-      response?.text?.trim();
+      data?.candidates?.[0]?.content?.parts
+        ?.map((part) => part.text || "")
+        .join("")
+        .trim();
 
     if (!reply) {
+      console.error(
+        "Gemini returned no text:",
+        data
+      );
+
       return res.status(500).json({
         error:
           "Gemini returned an empty response.",
@@ -207,14 +219,9 @@ export default async function handler(req, res) {
     });
   } catch (error) {
     console.error(
-      "Gemini API error:",
+      "Chat API error:",
       error
     );
-
-    /*
-     * Never send an HTML error page to the
-     * frontend. Always return JSON.
-     */
 
     return res.status(500).json({
       error:
