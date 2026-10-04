@@ -36,6 +36,7 @@ function parseLocalArticleDate(dateString) {
 export default function Learning() {
   const [articles, setArticles] = useState(learning);
   const [loadingArticles, setLoadingArticles] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
 
   const sliderRef = useRef(null);
 

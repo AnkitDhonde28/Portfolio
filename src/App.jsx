@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 
 import { supabase } from "./lib/supabase";
 
+import AIAssistant from "./components/ui/AIAssistant";
+
 import Navbar from "./components/layout/Navbar";
 import Footer from "./components/layout/Footer";
 
@@ -32,6 +34,7 @@ import AdminLogin from "./pages/AdminLogin";
 import AdminSubscribers from "./pages/AdminSubscribers";
 import AdminArticles from "./pages/AdminArticles";
 import AdminArticleEditor from "./pages/AdminArticleEditor";
+
 
 /* =========================================================
    APP CONTENT
@@ -461,6 +464,8 @@ function AppContent() {
       </main>
 
       <Footer />
+
+      <AIAssistant themeColor="#22d3ee" />
 
       <ColorCustomizer />
 

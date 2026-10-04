@@ -53,9 +53,19 @@ export default function LearningSidebar({
                       : "pl-4 font-medium"
                   } ${
                     isActive
-                      ? "border-cyan-400 text-cyan-400"
+                      ? ""
                       : "border-transparent text-slate-500 hover:border-slate-700 hover:text-slate-300"
                   }`}
+                  style={
+                    isActive
+                      ? {
+                          borderColor:
+                            "var(--theme-primary)",
+                          color:
+                            "var(--theme-primary)",
+                        }
+                      : undefined
+                  }
                 >
                   {section.title}
                 </button>

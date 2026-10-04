@@ -1,13 +1,277 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+
 import {
   HiOutlineMenuAlt3,
   HiOutlineX,
   HiOutlineChevronDown,
+  HiOutlineSearch,
 } from "react-icons/hi";
 
 import navigation from "../../data/navigation";
+import learning from "../../data/learning";
+
 import useScroll from "../../hooks/useScroll";
 import { useTheme } from "../../context/ThemeContext";
+
+function SearchBox({
+  mobile = false,
+  searchQuery = "",
+  setSearchQuery,
+  searchOpen,
+  setSearchOpen,
+  filteredSearchResults,
+  handleArticleSearch,
+  themeColor,
+}) {
+  return (
+    <div
+      className={`relative ${mobile
+        ? "w-full"
+        : "w-[210px] xl:w-[230px]"
+        }`}
+    >
+      <div
+        className="
+          group
+          flex
+          items-center
+          gap-2.5
+          rounded-xl
+          border
+          border-slate-800
+          bg-slate-900/60
+          px-3.5
+          py-2.5
+          transition-all
+          duration-300
+          focus-within:border-[var(--theme-primary)]
+        "
+        style={{
+          boxShadow:
+            searchOpen && searchQuery
+              ? "0 0 20px rgba(var(--theme-rgb), 0.08)"
+              : undefined,
+        }}
+      >
+        {/* Search icon */}
+
+        <HiOutlineSearch
+          className="
+            h-5
+            w-5
+            shrink-0
+            text-slate-500
+            transition-colors
+            duration-300
+            group-focus-within:text-[var(--theme-primary)]
+          "
+        />
+
+        {/* Input */}
+
+        <input
+          type="text"
+          value={searchQuery}
+          onFocus={() => setSearchOpen(true)}
+          onChange={(e) => {
+            setSearchQuery(e.target.value);
+            setSearchOpen(true);
+          }}
+          placeholder="Search articles..."
+          className="
+            min-w-0
+            w-full
+            bg-transparent
+            text-sm
+            text-white
+            placeholder:text-slate-600
+            outline-none
+          "
+        />
+
+        {/* Clear */}
+
+        {searchQuery && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearchQuery("");
+              setSearchOpen(true);
+            }}
+            className="
+              shrink-0
+              text-slate-600
+              transition-colors
+              hover:text-white
+            "
+            aria-label="Clear search"
+          >
+            <HiOutlineX className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+
+      {/* =====================================================
+    SEARCH RESULTS
+===================================================== */}
+
+      {searchQuery.trim() && (
+        <div
+          className={`
+      absolute
+      left-0
+      right-0
+      z-[9999]
+      mt-2
+      overflow-hidden
+      rounded-xl
+      border
+      border-slate-800
+      bg-slate-950
+      shadow-2xl
+    `}
+        >
+          {filteredSearchResults.length > 0 ? (
+            <div className="max-h-[420px] overflow-y-auto p-2">
+
+              {filteredSearchResults.map((article) => (
+                <button
+                  key={article.id}
+                  type="button"
+                  onClick={() =>
+                    handleArticleSearch(article)
+                  }
+                  className="
+              flex
+              w-full
+              items-start
+              gap-3
+              rounded-lg
+              px-3
+              py-3
+              text-left
+              transition-all
+              duration-200
+              hover:bg-slate-900
+            "
+                >
+                  {/* Icon */}
+
+                  <div
+                    className="
+                mt-0.5
+                flex
+                h-9
+                w-9
+                shrink-0
+                items-center
+                justify-center
+                rounded-lg
+              "
+                    style={{
+                      backgroundColor:
+                        "rgba(var(--theme-rgb), 0.10)",
+                      color:
+                        "var(--theme-primary)",
+                    }}
+                  >
+                    <HiOutlineSearch className="h-4 w-4" />
+                  </div>
+
+                  {/* Article info */}
+
+                  <div className="min-w-0 flex-1">
+
+                    <p
+                      className="
+                  truncate
+                  text-sm
+                  font-semibold
+                  text-white
+                "
+                    >
+                      {article.title}
+                    </p>
+
+                    <p
+                      className="
+                  mt-1
+                  text-xs
+                  text-slate-500
+                "
+                    >
+                      {article.category}
+                    </p>
+
+                    {article.topics?.length > 0 && (
+                      <p
+                        className="
+                    mt-1
+                    truncate
+                    text-xs
+                    text-slate-600
+                  "
+                      >
+                        {article.topics
+                          .slice(0, 3)
+                          .join(" • ")}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Arrow */}
+
+                  <span className="mt-1 text-slate-700">
+                    →
+                  </span>
+                </button>
+              ))}
+
+            </div>
+          ) : (
+            <div
+              className="
+          px-5
+          py-7
+          text-center
+        "
+            >
+              <HiOutlineSearch
+                className="
+            mx-auto
+            h-7
+            w-7
+            text-slate-700
+          "
+              />
+
+              <p
+                className="
+            mt-3
+            text-sm
+            font-medium
+            text-slate-400
+          "
+              >
+                No articles found
+              </p>
+
+              <p
+                className="
+            mt-1
+            text-xs
+            text-slate-600
+          "
+              >
+                Try another title, topic or technology.
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function Navbar({ onNavigate }) {
   const scrolled = useScroll();
@@ -16,11 +280,24 @@ export default function Navbar({ onNavigate }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
 
+  /* =========================================================
+     SEARCH
+  ========================================================= */
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [databaseArticles, setDatabaseArticles] = useState([]);
+
   const { themeColor } = useTheme();
+
+  /* =========================================================
+     MAIN NAVIGATION
+  ========================================================= */
 
   /*
    * Main sections shown directly in navbar
    */
+
   const primaryIds = [
     "hero",
     "about",
@@ -38,21 +315,174 @@ export default function Navbar({ onNavigate }) {
   /*
    * Separate pages / additional items shown inside More
    */
+
   const moreNavigation = navigation.filter(
     (item) => !primaryIds.includes(item.id)
   );
 
   /*
    * Separate page routes
-   *
-   * IMPORTANT:
-   * These IDs must match the IDs in navigation.js
    */
+
   const pageRoutes = {
     pipeline: "/pipeline",
     "aws-architecture": "/aws-architecture",
     "incident-lab": "/incident-lab",
   };
+
+  /* =========================================================
+     FETCH PUBLISHED ARTICLES
+  ========================================================= */
+
+  useEffect(() => {
+    const fetchArticles = async () => {
+      try {
+        const response = await fetch("/api/articles");
+
+        if (!response.ok) {
+          throw new Error("Failed to fetch articles");
+        }
+
+        const data = await response.json();
+
+        /*
+         * Support both:
+         *
+         * { articles: [...] }
+         *
+         * and:
+         *
+         * [...]
+         */
+
+        const apiArticles = Array.isArray(data)
+          ? data
+          : Array.isArray(data.articles)
+            ? data.articles
+            : [];
+
+        const publishedArticles = apiArticles
+          .filter(
+            (article) =>
+              String(article.status).toLowerCase() ===
+              "published"
+          )
+          .map((article) => ({
+            id: article.slug,
+
+            title: article.title || "",
+
+            category:
+              article.category ||
+              "Cloud & DevOps",
+
+            description:
+              article.description || "",
+
+            technologies:
+              Array.isArray(article.technologies)
+                ? article.technologies
+                : [],
+
+            topics:
+              Array.isArray(article.topics)
+                ? article.topics
+                : [],
+
+            source: "database",
+          }));
+
+        setDatabaseArticles(publishedArticles);
+      } catch (error) {
+        console.error(
+          "Failed to fetch articles:",
+          error
+        );
+
+        setDatabaseArticles([]);
+      }
+    };
+
+    fetchArticles();
+  }, []);
+
+  /* =========================================================
+     SEARCH ARTICLES
+  ========================================================= */
+
+  const searchArticles = useMemo(() => {
+    /*
+     * Convert local articles into a common structure.
+     */
+
+    const localArticles = learning.map((article) => ({
+      id: article.id,
+
+      title: article.title,
+
+      category:
+        article.category || "Cloud & DevOps",
+
+      description:
+        article.description || "",
+
+      technologies:
+        Array.isArray(article.technologies)
+          ? article.technologies
+          : [],
+
+      topics:
+        Array.isArray(article.topics)
+          ? article.topics
+          : [],
+
+      source: "local",
+    }));
+
+    /*
+     * Prevent duplicate articles.
+     */
+
+    const localIds = new Set(
+      localArticles.map((article) => article.id)
+    );
+
+    const uniqueDatabaseArticles =
+      databaseArticles.filter(
+        (article) =>
+          !localIds.has(article.id)
+      );
+
+    return [
+      ...localArticles,
+      ...uniqueDatabaseArticles,
+    ];
+  }, [databaseArticles]);
+
+  const filteredSearchResults = useMemo(() => {
+    const query =
+      searchQuery.trim().toLowerCase();
+
+    if (!query) {
+      return [];
+    }
+
+    return searchArticles
+      .filter((article) => {
+        const searchableText = [
+          article.title,
+          article.category,
+          article.description,
+          ...(article.technologies || []),
+          ...(article.topics || []),
+        ]
+          .join(" ")
+          .toLowerCase();
+
+        return searchableText.includes(query);
+      })
+      .slice(0, 8);
+  }, [searchQuery, searchArticles]);
 
   /* =========================================================
      CLOSE MENUS
@@ -65,23 +495,73 @@ export default function Navbar({ onNavigate }) {
   };
 
   /* =========================================================
+     OPEN ARTICLE
+  ========================================================= */
+
+  const handleArticleSearch = (article) => {
+    if (!article?.id) return;
+
+    const targetHash = `#learning/${article.id}`;
+
+    setSearchQuery("");
+    setSearchOpen(false);
+
+    closeMenus();
+
+    const currentPath =
+      window.location.pathname;
+
+    /*
+     * If we're on another page,
+     * return to home first.
+     */
+
+    if (currentPath !== "/") {
+      if (onNavigate) {
+        onNavigate("/");
+      } else {
+        window.location.href = "/";
+      }
+
+      setTimeout(() => {
+        window.location.hash =
+          targetHash.replace("#", "");
+
+        window.dispatchEvent(
+          new HashChangeEvent("hashchange")
+        );
+      }, 180);
+
+      return;
+    }
+
+    /*
+     * Already on home.
+     */
+
+    window.location.hash =
+      targetHash.replace("#", "");
+
+    window.dispatchEvent(
+      new HashChangeEvent("hashchange")
+    );
+  };
+
+  /* =========================================================
      NAVIGATION
   ========================================================= */
 
   const handleNavigation = (id) => {
     /*
      * Separate page navigation
-     *
-     * Example:
-     * pipeline        -> /pipeline
-     * aws-architecture -> /aws-architecture
-     * incident-lab    -> /incident-lab
      */
+
     if (pageRoutes[id]) {
       if (onNavigate) {
         onNavigate(pageRoutes[id]);
       } else {
-        window.location.href = pageRoutes[id];
+        window.location.href =
+          pageRoutes[id];
       }
 
       closeMenus();
@@ -91,8 +571,10 @@ export default function Navbar({ onNavigate }) {
     /*
      * Home button
      */
+
     if (id === "hero") {
-      const currentPath = window.location.pathname;
+      const currentPath =
+        window.location.pathname;
 
       if (currentPath !== "/") {
         if (onNavigate) {
@@ -121,14 +603,16 @@ export default function Navbar({ onNavigate }) {
     /*
      * Normal home-page sections
      */
-    const currentPath = window.location.pathname;
+
+    const currentPath =
+      window.location.pathname;
 
     if (currentPath !== "/") {
       /*
        * We are currently on a separate page.
-       *
        * First return to home.
        */
+
       if (onNavigate) {
         onNavigate("/");
       } else {
@@ -136,15 +620,18 @@ export default function Navbar({ onNavigate }) {
       }
 
       /*
-       * Wait for React to render the home page,
-       * then scroll to the requested section.
+       * Wait for React to render home page,
+       * then scroll to requested section.
        */
+
       setTimeout(() => {
-        const element = document.getElementById(id);
+        const element =
+          document.getElementById(id);
 
         if (element) {
           const y =
-            element.getBoundingClientRect().top +
+            element.getBoundingClientRect()
+              .top +
             window.scrollY -
             88;
 
@@ -162,16 +649,21 @@ export default function Navbar({ onNavigate }) {
     /*
      * Learning detail page handling
      */
+
     const isLearningDetails =
-      window.location.hash.startsWith("#learning/");
+      window.location.hash.startsWith(
+        "#learning/"
+      );
 
     const scrollToSection = () => {
-      const element = document.getElementById(id);
+      const element =
+        document.getElementById(id);
 
       if (!element) return;
 
       const y =
-        element.getBoundingClientRect().top +
+        element.getBoundingClientRect()
+          .top +
         window.scrollY -
         88;
 
@@ -199,12 +691,14 @@ export default function Navbar({ onNavigate }) {
   ========================================================= */
 
   const handleLogoClick = () => {
-    const currentPath = window.location.pathname;
+    const currentPath =
+      window.location.pathname;
 
     /*
      * If we're on a separate page,
      * return to home.
      */
+
     if (currentPath !== "/") {
       if (onNavigate) {
         onNavigate("/");
@@ -218,10 +712,13 @@ export default function Navbar({ onNavigate }) {
 
     /*
      * If we're inside Learning Details,
-     * return to the home hero.
+     * return to home hero.
      */
+
     const isLearningDetails =
-      window.location.hash.startsWith("#learning/");
+      window.location.hash.startsWith(
+        "#learning/"
+      );
 
     if (isLearningDetails) {
       window.location.hash = "#hero";
@@ -242,6 +739,13 @@ export default function Navbar({ onNavigate }) {
     closeMenus();
   };
 
+
+
+
+  /* =========================================================
+     RENDER
+  ========================================================= */
+
   return (
     <header
       style={{
@@ -258,10 +762,10 @@ export default function Navbar({ onNavigate }) {
         transition-all
         duration-500
         ease-out
-        ${
-          scrolled
-            ? "border-b border-white/10 bg-slate-950/85 shadow-[0_10px_40px_rgba(0,0,0,.35)] backdrop-blur-xl"
-            : "bg-transparent"
+
+        ${scrolled
+          ? "border-b border-white/10 bg-slate-950/85 shadow-[0_10px_40px_rgba(0,0,0,.35)] backdrop-blur-xl"
+          : "bg-transparent"
         }
       `}
     >
@@ -278,6 +782,7 @@ export default function Navbar({ onNavigate }) {
           max-w-[1400px]
           items-center
           justify-between
+          gap-5
           px-6
           lg:px-8
         "
@@ -292,7 +797,9 @@ export default function Navbar({ onNavigate }) {
           aria-label="Go to home"
         >
           <div className="flex items-center gap-3.5">
+
             {/* Logo */}
+
             <div
               className="
                 flex
@@ -310,6 +817,7 @@ export default function Navbar({ onNavigate }) {
               "
               style={{
                 background: `linear-gradient(135deg, ${themeColor}, #2563eb)`,
+
                 boxShadow:
                   "0 0 30px rgba(var(--theme-rgb), 0.45)",
               }}
@@ -318,6 +826,7 @@ export default function Navbar({ onNavigate }) {
             </div>
 
             {/* Name */}
+
             <div className="hidden sm:block">
               <h1 className="text-xl font-bold leading-none text-white">
                 Ankit Dhonde
@@ -334,209 +843,244 @@ export default function Navbar({ onNavigate }) {
             DESKTOP NAVIGATION
         =================================================== */}
 
-        <nav className="hidden items-center gap-7 lg:flex xl:gap-8">
-          {/* Main navigation */}
-          {primaryNavigation.map((item) => (
-            <button
-              key={item.id}
-              onClick={() =>
-                handleNavigation(item.id)
-              }
-              className="
-                group
-                relative
-                cursor-pointer
-                whitespace-nowrap
-                text-[15px]
-                font-medium
-                text-slate-300
-                transition-colors
-                duration-300
-              "
-              onMouseEnter={(e) => {
-                e.currentTarget.style.color =
-                  themeColor;
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.color = "";
-              }}
-            >
-              {item.label}
+        <div className="hidden items-center gap-5 lg:flex xl:gap-7">
 
-              <span
-                className="
-                  absolute
-                  -bottom-2
-                  left-0
-                  h-[2px]
-                  w-0
-                  rounded-full
-                  transition-all
-                  duration-300
-                  group-hover:w-full
-                "
-                style={{
-                  backgroundColor: themeColor,
-                }}
-              />
-            </button>
-          ))}
+          <nav className="flex items-center gap-6 xl:gap-7">
 
-          {/* =================================================
-              MORE
-          ================================================= */}
+            {/* Main navigation */}
 
-          {moreNavigation.length > 0 && (
-            <div className="relative">
-              <button
-                onClick={() =>
-                  setMoreOpen((prev) => !prev)
-                }
-                className="
-                  flex
-                  cursor-pointer
-                  items-center
-                  gap-1.5
-                  whitespace-nowrap
-                  text-[15px]
-                  font-medium
-                  text-slate-300
-                  transition-colors
-                  duration-300
-                "
-                style={{
-                  color: moreOpen
-                    ? themeColor
-                    : undefined,
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.color =
-                    themeColor;
-                }}
-                onMouseLeave={(e) => {
-                  if (!moreOpen) {
+            {primaryNavigation.map(
+              (item) => (
+                <button
+                  key={item.id}
+                  onClick={() =>
+                    handleNavigation(
+                      item.id
+                    )
+                  }
+                  className="
+                    group
+                    relative
+                    cursor-pointer
+                    whitespace-nowrap
+                    text-[15px]
+                    font-medium
+                    text-slate-300
+                    transition-colors
+                    duration-300
+                  "
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.color =
+                      themeColor;
+                  }}
+                  onMouseLeave={(e) => {
                     e.currentTarget.style.color =
                       "";
-                  }
-                }}
-              >
-                More
+                  }}
+                >
+                  {item.label}
 
-                <HiOutlineChevronDown
-                  className={`
-                    text-base
-                    transition-transform
-                    duration-300
-                    ${
-                      moreOpen
+                  <span
+                    className="
+                      absolute
+                      -bottom-2
+                      left-0
+                      h-[2px]
+                      w-0
+                      rounded-full
+                      transition-all
+                      duration-300
+                      group-hover:w-full
+                    "
+                    style={{
+                      backgroundColor:
+                        themeColor,
+                    }}
+                  />
+                </button>
+              )
+            )}
+
+            {/* =================================================
+                MORE
+            ================================================= */}
+
+            {moreNavigation.length > 0 && (
+              <div className="relative">
+
+                <button
+                  onClick={() =>
+                    setMoreOpen(
+                      (prev) => !prev
+                    )
+                  }
+                  className="
+                    flex
+                    cursor-pointer
+                    items-center
+                    gap-1.5
+                    whitespace-nowrap
+                    text-[15px]
+                    font-medium
+                    text-slate-300
+                    transition-colors
+                  "
+                  style={{
+                    color: moreOpen
+                      ? themeColor
+                      : undefined,
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.color =
+                      themeColor;
+                  }}
+                  onMouseLeave={(e) => {
+                    if (!moreOpen) {
+                      e.currentTarget.style.color =
+                        "";
+                    }
+                  }}
+                >
+                  More
+
+                  <HiOutlineChevronDown
+                    className={`
+                      text-base
+                      transition-transform
+                      duration-300
+                      ${moreOpen
                         ? "rotate-180"
                         : ""
-                    }
-                  `}
-                />
-              </button>
+                      }
+                    `}
+                  />
+                </button>
 
-              {/* Dropdown */}
-              <div
-                className={`
-                  absolute
-                  right-0
-                  top-full
-                  mt-4
-                  w-60
-                  origin-top-right
-                  overflow-hidden
-                  rounded-xl
-                  border
-                  border-slate-700/80
-                  bg-slate-950/95
-                  shadow-2xl
-                  backdrop-blur-xl
-                  transition-all
-                  duration-200
-                  ${
-                    moreOpen
+                {/* Dropdown */}
+
+                <div
+                  className={`
+                    absolute
+                    right-0
+                    top-full
+                    mt-4
+                    w-60
+                    origin-top-right
+                    overflow-hidden
+                    rounded-xl
+                    border
+                    border-slate-700/80
+                    bg-slate-950/95
+                    shadow-2xl
+                    backdrop-blur-xl
+                    transition-all
+                    duration-200
+
+                    ${moreOpen
                       ? "visible translate-y-0 opacity-100"
                       : "invisible -translate-y-2 opacity-0"
-                  }
-                `}
-              >
-                <div className="p-2">
-                  {moreNavigation.map((item) => (
-                    <button
-                      key={item.id}
-                      onClick={() =>
-                        handleNavigation(item.id)
-                      }
-                      className="
-                        flex
-                        w-full
-                        cursor-pointer
-                        items-center
-                        rounded-lg
-                        px-4
-                        py-3
-                        text-left
-                        text-[15px]
-                        font-medium
-                        text-slate-300
-                        transition-all
-                        duration-200
-                      "
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.color =
-                          themeColor;
+                    }
+                  `}
+                >
+                  <div className="p-2">
 
-                        e.currentTarget.style.backgroundColor =
-                          "rgba(var(--theme-rgb), 0.08)";
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.color =
-                          "";
+                    {moreNavigation.map(
+                      (item) => (
+                        <button
+                          key={item.id}
+                          onClick={() =>
+                            handleNavigation(
+                              item.id
+                            )
+                          }
+                          className="
+                            flex
+                            w-full
+                            cursor-pointer
+                            items-center
+                            rounded-lg
+                            px-4
+                            py-3
+                            text-left
+                            text-[15px]
+                            font-medium
+                            text-slate-300
+                            transition-all
+                            duration-200
+                          "
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.color =
+                              themeColor;
 
-                        e.currentTarget.style.backgroundColor =
-                          "transparent";
-                      }}
-                    >
-                      {item.label}
-                    </button>
-                  ))}
+                            e.currentTarget.style.backgroundColor =
+                              "rgba(var(--theme-rgb), 0.08)";
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.color =
+                              "";
+
+                            e.currentTarget.style.backgroundColor =
+                              "transparent";
+                          }}
+                        >
+                          {item.label}
+                        </button>
+                      )
+                    )}
+
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
-        </nav>
+            )}
+          </nav>
 
-        {/* ===================================================
-            RESUME
-        =================================================== */}
+          {/* =================================================
+              SEARCH
+          ================================================= */}
 
-        <a
-          href="/resume.pdf"
-          target="_blank"
-          rel="noreferrer"
-          className="
-            hidden
-            rounded-xl
-            px-6
-            py-3
-            text-[15px]
-            font-semibold
-            text-slate-950
-            transition-all
-            duration-300
-            hover:-translate-y-0.5
-            hover:scale-105
-            lg:block
-          "
-          style={{
-            backgroundColor: themeColor,
-            boxShadow:
-              "0 0 30px rgba(var(--theme-rgb), 0.35)",
-          }}
-        >
-          Resume
-        </a>
+          <SearchBox
+            searchQuery={searchQuery}
+            setSearchQuery={setSearchQuery}
+            searchOpen={searchOpen}
+            setSearchOpen={setSearchOpen}
+            filteredSearchResults={filteredSearchResults}
+            handleArticleSearch={handleArticleSearch}
+            themeColor={themeColor}
+          />
+
+          {/* =================================================
+              RESUME
+          ================================================= */}
+
+          <a
+            href="/resume.pdf"
+            target="_blank"
+            rel="noreferrer"
+            className="
+              hidden
+              rounded-xl
+              px-6
+              py-3
+              text-[15px]
+              font-semibold
+              text-slate-950
+              transition-all
+              duration-300
+              hover:-translate-y-0.5
+              hover:scale-105
+              xl:block
+            "
+            style={{
+              backgroundColor:
+                themeColor,
+
+              boxShadow:
+                "0 0 30px rgba(var(--theme-rgb), 0.35)",
+            }}
+          >
+            Resume
+          </a>
+        </div>
 
         {/* ===================================================
             MOBILE BUTTON
@@ -544,7 +1088,10 @@ export default function Navbar({ onNavigate }) {
 
         <button
           onClick={() => {
-            setMenuOpen((prev) => !prev);
+            setMenuOpen(
+              (prev) => !prev
+            );
+
             setMoreOpen(false);
             setMobileMoreOpen(false);
           }}
@@ -576,10 +1123,10 @@ export default function Navbar({ onNavigate }) {
           duration-500
           ease-out
           lg:hidden
-          ${
-            menuOpen
-              ? "max-h-[750px]"
-              : "max-h-0"
+
+          ${menuOpen
+            ? "max-h-[900px]"
+            : "max-h-0"
           }
         `}
       >
@@ -593,45 +1140,67 @@ export default function Navbar({ onNavigate }) {
             backdrop-blur-xl
           "
         >
+
+          {/* MOBILE SEARCH */}
+
+          <div className="mb-4">
+            <SearchBox
+              mobile
+              searchQuery={searchQuery}
+              setSearchQuery={setSearchQuery}
+              searchOpen={searchOpen}
+              setSearchOpen={setSearchOpen}
+              filteredSearchResults={filteredSearchResults}
+              handleArticleSearch={handleArticleSearch}
+              themeColor={themeColor}
+            />
+          </div>
+
           <div className="flex flex-col gap-1">
+
             {/* Main links */}
-            {primaryNavigation.map((item) => (
-              <button
-                key={item.id}
-                onClick={() =>
-                  handleNavigation(item.id)
-                }
-                className="
-                  w-full
-                  cursor-pointer
-                  rounded-lg
-                  px-3
-                  py-3
-                  text-left
-                  text-[15px]
-                  font-medium
-                  text-slate-300
-                  transition-all
-                  duration-200
-                "
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.color =
-                    themeColor;
 
-                  e.currentTarget.style.backgroundColor =
-                    "rgba(var(--theme-rgb), 0.08)";
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.color =
-                    "";
+            {primaryNavigation.map(
+              (item) => (
+                <button
+                  key={item.id}
+                  onClick={() =>
+                    handleNavigation(
+                      item.id
+                    )
+                  }
+                  className="
+                    w-full
+                    cursor-pointer
+                    rounded-lg
+                    px-3
+                    py-3
+                    text-left
+                    text-[15px]
+                    font-medium
+                    text-slate-300
+                    transition-all
+                    duration-200
+                  "
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.color =
+                      themeColor;
 
-                  e.currentTarget.style.backgroundColor =
-                    "transparent";
-                }}
-              >
-                {item.label}
-              </button>
-            ))}
+                    e.currentTarget.style.backgroundColor =
+                      "rgba(var(--theme-rgb), 0.08)";
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.color =
+                      "";
+
+                    e.currentTarget.style.backgroundColor =
+                      "transparent";
+                  }}
+                >
+                  {item.label}
+                </button>
+              )
+            )}
 
             {/* =================================================
                 MOBILE MORE
@@ -639,6 +1208,7 @@ export default function Navbar({ onNavigate }) {
 
             {moreNavigation.length > 0 && (
               <div className="mt-1">
+
                 <button
                   onClick={() =>
                     setMobileMoreOpen(
@@ -672,10 +1242,9 @@ export default function Navbar({ onNavigate }) {
                       text-base
                       transition-transform
                       duration-300
-                      ${
-                        mobileMoreOpen
-                          ? "rotate-180"
-                          : ""
+                      ${mobileMoreOpen
+                        ? "rotate-180"
+                        : ""
                       }
                     `}
                   />
@@ -686,14 +1255,15 @@ export default function Navbar({ onNavigate }) {
                     overflow-hidden
                     transition-all
                     duration-300
-                    ${
-                      mobileMoreOpen
-                        ? "max-h-60 opacity-100"
-                        : "max-h-0 opacity-0"
+
+                    ${mobileMoreOpen
+                      ? "max-h-60 opacity-100"
+                      : "max-h-0 opacity-0"
                     }
                   `}
                 >
                   <div className="ml-3 border-l border-slate-800 pl-3">
+
                     {moreNavigation.map(
                       (item) => (
                         <button
@@ -734,12 +1304,16 @@ export default function Navbar({ onNavigate }) {
                         </button>
                       )
                     )}
+
                   </div>
                 </div>
               </div>
             )}
 
-            {/* Resume */}
+            {/* =================================================
+                MOBILE RESUME
+            ================================================= */}
+
             <a
               href="/resume.pdf"
               target="_blank"
@@ -758,13 +1332,16 @@ export default function Navbar({ onNavigate }) {
                 hover:scale-[1.02]
               "
               style={{
-                backgroundColor: themeColor,
+                backgroundColor:
+                  themeColor,
+
                 boxShadow:
                   "0 0 25px rgba(var(--theme-rgb), 0.25)",
               }}
             >
               Download Resume
             </a>
+
           </div>
         </div>
       </div>
