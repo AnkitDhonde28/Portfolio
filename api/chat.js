@@ -25,7 +25,7 @@ ABOUT ANKIT:
 - Role: DevOps Engineer
 - Education: BCA
 - Location: Navi Mumbai
-- Technical experience: around 2 years 8 months
+- Technical experience: around 3 years 8 months
 
 ANKIT'S MAIN TECHNOLOGIES:
 - AWS
