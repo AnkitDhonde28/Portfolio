@@ -15,16 +15,6 @@ const isValidEmail = (email) => {
 ========================================================= */
 
 export default async function handler(req, res) {
-  /* =======================================================
-     ONLY POST REQUESTS
-  ======================================================= */
-
-  if (req.method !== "POST") {
-    return res.status(405).json({
-      message: "Method not allowed.",
-    });
-  }
-
   try {
     /* =====================================================
        SERVER ENVIRONMENT VARIABLES
@@ -60,6 +50,104 @@ export default async function handler(req, res) {
       SUPABASE_URL,
       SUPABASE_SECRET_KEY
     );
+
+    /* =====================================================
+       GET — CHECK SUBSCRIPTION
+    ===================================================== */
+
+    if (req.method === "GET") {
+      const email =
+        typeof req.query?.email === "string"
+          ? req.query.email.trim().toLowerCase()
+          : "";
+
+      /* ---------------------------------------------------
+         EMAIL REQUIRED
+      --------------------------------------------------- */
+
+      if (!email) {
+        return res.status(400).json({
+          message: "Please enter your email address.",
+        });
+      }
+
+      /* ---------------------------------------------------
+         EMAIL LENGTH
+      --------------------------------------------------- */
+
+      if (email.length > 254) {
+        return res.status(400).json({
+          message: "Email address is too long.",
+        });
+      }
+
+      /* ---------------------------------------------------
+         EMAIL FORMAT
+      --------------------------------------------------- */
+
+      if (!isValidEmail(email)) {
+        return res.status(400).json({
+          message: "Please enter a valid email address.",
+        });
+      }
+
+      /* ---------------------------------------------------
+         CHECK DATABASE
+      --------------------------------------------------- */
+
+      const {
+        data,
+        error,
+      } = await supabase
+        .from("subscribers")
+        .select("id")
+        .eq("email", email)
+        .maybeSingle();
+
+      /* ---------------------------------------------------
+         DATABASE ERROR
+      --------------------------------------------------- */
+
+      if (error) {
+        console.error(
+          "Supabase subscription check error:",
+          error
+        );
+
+        return res.status(500).json({
+          message:
+            "Unable to check your subscription right now.",
+        });
+      }
+
+      /* ---------------------------------------------------
+         SUBSCRIBER FOUND
+      --------------------------------------------------- */
+
+      if (data) {
+        return res.status(200).json({
+          subscribed: true,
+        });
+      }
+
+      /* ---------------------------------------------------
+         SUBSCRIBER NOT FOUND
+      --------------------------------------------------- */
+
+      return res.status(200).json({
+        subscribed: false,
+      });
+    }
+
+    /* =====================================================
+       ONLY POST REQUESTS AFTER GET
+    ===================================================== */
+
+    if (req.method !== "POST") {
+      return res.status(405).json({
+        message: "Method not allowed.",
+      });
+    }
 
     /* =====================================================
        READ REQUEST BODY
@@ -128,6 +216,47 @@ export default async function handler(req, res) {
     }
 
     /* =====================================================
+       CHECK IF ALREADY SUBSCRIBED
+       
+       This prevents unnecessary INSERT attempts and
+       gives the frontend a clean response.
+    ===================================================== */
+
+    const {
+      data: existingSubscriber,
+      error: checkError,
+    } = await supabase
+      .from("subscribers")
+      .select("id")
+      .eq("email", cleanEmail)
+      .maybeSingle();
+
+    if (checkError) {
+      console.error(
+        "Supabase existing subscriber check error:",
+        checkError
+      );
+
+      return res.status(500).json({
+        message:
+          "Unable to process your subscription. Please try again.",
+      });
+    }
+
+    /* =====================================================
+       ALREADY SUBSCRIBED
+    ===================================================== */
+
+    if (existingSubscriber) {
+      return res.status(409).json({
+        success: false,
+        subscribed: true,
+        message:
+          "This email is already subscribed.",
+      });
+    }
+
+    /* =====================================================
        INSERT SUBSCRIBER
     ===================================================== */
 
@@ -152,9 +281,11 @@ export default async function handler(req, res) {
         error
       );
 
-      /* Duplicate email */
+      /* Duplicate email protection */
       if (error.code === "23505") {
         return res.status(409).json({
+          success: false,
+          subscribed: true,
           message:
             "This email is already subscribed.",
         });
@@ -172,6 +303,7 @@ export default async function handler(req, res) {
 
     return res.status(200).json({
       success: true,
+      subscribed: true,
       message:
         "You're subscribed successfully!",
     });
@@ -187,7 +319,7 @@ export default async function handler(req, res) {
 
     return res.status(500).json({
       message:
-        "Server configuration error.",
+        "Unable to process your request right now.",
     });
   }
 }
