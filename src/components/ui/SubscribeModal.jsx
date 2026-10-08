@@ -18,8 +18,13 @@ export default function SubscribeModal() {
   const [email, setEmail] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
+  const [checkingSubscription, setCheckingSubscription] =
+    useState(false);
+
   const [message, setMessage] = useState("");
   const [success, setSuccess] = useState(false);
+
+  const [checkMode, setCheckMode] = useState(false);
 
   /* =========================================================
      SHOW MODAL AFTER 18 SECONDS
@@ -42,7 +47,41 @@ export default function SubscribeModal() {
   }, []);
 
   /* =========================================================
-     HANDLE SUBMIT
+     CLOSE MODAL
+  ========================================================= */
+
+  const handleClose = () => {
+    setOpen(false);
+    setCheckMode(false);
+    setMessage("");
+    setSuccess(false);
+    setName("");
+    setEmail("");
+  };
+
+  /* =========================================================
+     SWITCH TO CHECK MODE
+  ========================================================= */
+
+  const handleCheckMode = () => {
+    setCheckMode(true);
+    setMessage("");
+    setSuccess(false);
+  };
+
+  /* =========================================================
+     BACK TO SUBSCRIBE MODE
+  ========================================================= */
+
+  const handleBackToSubscribe = () => {
+    setCheckMode(false);
+    setMessage("");
+    setSuccess(false);
+    setEmail("");
+  };
+
+  /* =========================================================
+     HANDLE SUBSCRIBE
   ========================================================= */
 
   const handleSubmit = async (e) => {
@@ -166,6 +205,8 @@ export default function SubscribeModal() {
 
       setTimeout(() => {
         setOpen(false);
+        setSuccess(false);
+        setMessage("");
       }, 1800);
     } catch (error) {
       console.error(
@@ -180,6 +221,130 @@ export default function SubscribeModal() {
       );
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  /* =========================================================
+     CHECK EXISTING SUBSCRIPTION
+  ========================================================= */
+
+  const handleCheckSubscription = async (e) => {
+    e.preventDefault();
+
+    setMessage("");
+    setSuccess(false);
+
+    const cleanEmail = email.trim().toLowerCase();
+
+    /* =======================================================
+       EMAIL VALIDATION
+    ======================================================= */
+
+    if (!cleanEmail) {
+      setMessage("Please enter your email address.");
+      return;
+    }
+
+    if (!isValidEmail(cleanEmail)) {
+      setMessage("Please enter a valid email address.");
+      return;
+    }
+
+    /* =======================================================
+       START CHECKING
+    ======================================================= */
+
+    setCheckingSubscription(true);
+
+    try {
+      const response = await fetch(
+        `/api/subscribe?email=${encodeURIComponent(
+          cleanEmail
+        )}`,
+        {
+          method: "GET",
+          headers: {
+            "Content-Type": "application/json",
+          },
+        }
+      );
+
+      /* =====================================================
+         SAFELY READ RESPONSE
+      ===================================================== */
+
+      let data = {};
+
+      try {
+        data = await response.json();
+      } catch {
+        data = {};
+      }
+
+      /* =====================================================
+         API ERROR
+      ===================================================== */
+
+      if (!response.ok) {
+        setSuccess(false);
+
+        setMessage(
+          data.message ||
+            "Unable to check your subscription right now."
+        );
+
+        return;
+      }
+
+      /* =====================================================
+         ALREADY SUBSCRIBED
+      ===================================================== */
+
+      if (data.subscribed === true) {
+        localStorage.setItem(
+          "portfolio-subscribed",
+          "true"
+        );
+
+        setSuccess(true);
+
+        setMessage(
+          "You're already subscribed ✓"
+        );
+
+        setTimeout(() => {
+          setOpen(false);
+          setCheckMode(false);
+          setSuccess(false);
+          setMessage("");
+          setEmail("");
+        }, 1400);
+
+        return;
+      }
+
+      /* =====================================================
+         NOT SUBSCRIBED
+      ===================================================== */
+
+      setSuccess(false);
+
+      setMessage(
+        "This email isn't subscribed yet. You can subscribe below."
+      );
+    } catch (error) {
+      console.error(
+        "Subscription check error:",
+        error
+      );
+
+      setSuccess(false);
+
+      setMessage(
+        "Unable to check your subscription right now."
+      );
+    } finally {
+      setCheckingSubscription(false);
     }
   };
 
@@ -240,6 +405,36 @@ export default function SubscribeModal() {
             "
           >
             {/* =================================================
+                CLOSE BUTTON
+            ================================================= */}
+
+            <button
+              type="button"
+              onClick={handleClose}
+              aria-label="Close subscription popup"
+              className="
+                absolute
+                right-4
+                top-4
+                z-20
+                flex
+                h-8
+                w-8
+                items-center
+                justify-center
+                rounded-full
+                text-xl
+                leading-none
+                text-slate-500
+                transition
+                hover:bg-slate-800
+                hover:text-white
+              "
+            >
+              ×
+            </button>
+
+            {/* =================================================
                 GLOW
             ================================================= */}
 
@@ -265,7 +460,10 @@ export default function SubscribeModal() {
             ================================================= */}
 
             <div className="relative">
-              {/* Icon */}
+
+              {/* =================================================
+                  ICON
+              ================================================= */}
 
               <div
                 className="
@@ -288,16 +486,20 @@ export default function SubscribeModal() {
                 🚀
               </div>
 
-              {/* Heading */}
+              {/* =================================================
+                  HEADING
+              ================================================= */}
 
               <h2 className="text-2xl font-bold text-white">
-                Stay Connected
+                {checkMode
+                  ? "Already Subscribed?"
+                  : "Stay Connected"}
               </h2>
 
               <p className="mt-3 text-sm leading-6 text-slate-400">
-                Like what you see? Subscribe and get
-                notified about my latest DevOps projects,
-                technical articles and portfolio updates.
+                {checkMode
+                  ? "Enter your email and we'll check if you're already subscribed."
+                  : "Like what you see? Subscribe and get notified about my latest DevOps projects, technical articles and portfolio updates."}
               </p>
 
               {/* =================================================
@@ -305,50 +507,57 @@ export default function SubscribeModal() {
               ================================================= */}
 
               <form
-                onSubmit={handleSubmit}
+                onSubmit={
+                  checkMode
+                    ? handleCheckSubscription
+                    : handleSubmit
+                }
                 className="mt-6 space-y-4"
               >
+
                 {/* =================================================
                     NAME
                 ================================================= */}
 
-                <div>
-                  <label className="mb-2 block text-sm text-slate-400">
-                    Your name
-                  </label>
+                {!checkMode && (
+                  <div>
+                    <label className="mb-2 block text-sm text-slate-400">
+                      Your name
+                    </label>
 
-                  <input
-                    type="text"
-                    value={name}
-                    onChange={(e) =>
-                      setName(e.target.value)
-                    }
-                    placeholder="Enter your name"
-                    required
-                    maxLength={100}
-                    disabled={
-                      submitting || success
-                    }
-                    autoComplete="name"
-                    className="
-                      w-full
-                      rounded-lg
-                      border
-                      border-slate-800
-                      bg-slate-950
-                      px-4
-                      py-3
-                      text-sm
-                      text-white
-                      outline-none
-                      transition
-                      placeholder:text-slate-700
-                      focus:border-[var(--theme-primary)]
-                      disabled:cursor-not-allowed
-                      disabled:opacity-60
-                    "
-                  />
-                </div>
+                    <input
+                      type="text"
+                      value={name}
+                      onChange={(e) =>
+                        setName(e.target.value)
+                      }
+                      placeholder="Enter your name"
+                      required
+                      maxLength={100}
+                      disabled={
+                        submitting || success
+                      }
+                      autoComplete="name"
+                      className="
+                        w-full
+                        rounded-lg
+                        border
+                        border-slate-800
+                        bg-slate-950
+                        px-4
+                        py-3
+                        text-sm
+                        text-white
+                        outline-none
+                        transition
+                        placeholder:text-slate-700
+                        focus:border-[var(--theme-primary)]
+                        disabled:cursor-not-allowed
+                        disabled:opacity-60
+                      "
+                    />
+                  </div>
+                )}
 
                 {/* =================================================
                     EMAIL
@@ -369,7 +578,9 @@ export default function SubscribeModal() {
                     required
                     maxLength={254}
                     disabled={
-                      submitting || success
+                      submitting ||
+                      checkingSubscription ||
+                      success
                     }
                     autoComplete="email"
                     className="
@@ -396,25 +607,27 @@ export default function SubscribeModal() {
                     CONSENT
                 ================================================= */}
 
-                <label className="flex gap-3 text-xs leading-5 text-slate-500">
-                  <input
-                    type="checkbox"
-                    required
-                    disabled={
-                      submitting || success
-                    }
-                    className="
-                      mt-1
-                      accent-[var(--theme-primary)]
-                    "
-                  />
+                {!checkMode && (
+                  <label className="flex gap-3 text-xs leading-5 text-slate-500">
+                    <input
+                      type="checkbox"
+                      required
+                      disabled={
+                        submitting || success
+                      }
+                      className="
+                        mt-1
+                        accent-[var(--theme-primary)]
+                      "
+                    />
 
-                  <span>
-                    I agree to receive portfolio
-                    updates by email. I can
-                    unsubscribe anytime.
-                  </span>
-                </label>
+                    <span>
+                      I agree to receive portfolio
+                      updates by email. I can
+                      unsubscribe anytime.
+                    </span>
+                  </label>
+                )}
 
                 {/* =================================================
                     MESSAGE
@@ -422,24 +635,33 @@ export default function SubscribeModal() {
 
                 {message && (
                   <div
-                    className={`rounded-lg border px-4 py-3 text-sm ${
-                      success
-                        ? "border-emerald-500/20 bg-emerald-500/5 text-emerald-400"
-                        : "border-red-500/20 bg-red-500/5 text-red-400"
-                    }`}
+                    className={`
+                      rounded-lg
+                      border
+                      px-4
+                      py-3
+                      text-sm
+                      ${
+                        success
+                          ? "border-emerald-500/20 bg-emerald-500/5 text-emerald-400"
+                          : "border-red-500/20 bg-red-500/5 text-red-400"
+                      }
+                    `}
                   >
                     {message}
                   </div>
                 )}
 
                 {/* =================================================
-                    BUTTON
+                    MAIN BUTTON
                 ================================================= */}
 
                 <button
                   type="submit"
                   disabled={
-                    submitting || success
+                    submitting ||
+                    checkingSubscription ||
+                    success
                   }
                   className="
                     w-full
@@ -461,12 +683,58 @@ export default function SubscribeModal() {
                       "0 0 25px rgba(var(--theme-rgb), 0.15)",
                   }}
                 >
-                  {success
+                  {checkMode
+                    ? checkingSubscription
+                      ? "Checking..."
+                      : "Check Subscription"
+                    : success
                     ? "Subscribed ✓"
                     : submitting
                     ? "Subscribing..."
                     : "Subscribe →"}
                 </button>
+
+                {/* =================================================
+                    CHECK SUBSCRIPTION LINK
+                ================================================= */}
+
+                {!checkMode && (
+                  <button
+                    type="button"
+                    onClick={handleCheckMode}
+                    className="
+                      w-full
+                      text-center
+                      text-xs
+                      text-slate-500
+                      transition
+                      hover:text-[var(--theme-primary)]
+                    "
+                  >
+                    Already subscribed? Check your subscription
+                  </button>
+                )}
+
+                {/* =================================================
+                    BACK TO SUBSCRIBE
+                ================================================= */}
+
+                {checkMode && (
+                  <button
+                    type="button"
+                    onClick={handleBackToSubscribe}
+                    className="
+                      w-full
+                      text-center
+                      text-xs
+                      text-slate-500
+                      transition
+                      hover:text-white
+                    "
+                  >
+                    ← Back to Subscribe
+                  </button>
+                )}
               </form>
 
               {/* =================================================
