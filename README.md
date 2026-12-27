@@ -297,8 +297,8 @@ The goal is to understand concepts deeply, experiment with them, and document th
 
 * 🌐 Portfolio: https://ankitdhonde.vercel.app/
 * 💻 GitHub: https://github.com/AnkitDhonde28
-* 💼 LinkedIn: [Add your LinkedIn profile here]
-* 📧 Email: [Add your email here]
+* 💼 LinkedIn: www.linkedin.com/in/ankit-dhonde-736b82170
+* 📧 Email: ankitdhonde2015@gmail.com
 
 ---
 
